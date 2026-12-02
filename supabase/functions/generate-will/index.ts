@@ -424,21 +424,24 @@ Deno.serve(async (req) => {
     // Verify user has an active, non-expired purchase (server-side expiry enforcement)
     const { data: activePurchase } = await supabase
       .from('purchases')
-      .select('id')
+      .select('id, product_id')
       .eq('user_id', user.id)
       .in('status', ['paid', 'renewal'])
       .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false })
+      .limit(1)
       .maybeSingle()
 
     if (!activePurchase) {
       return new Response(JSON.stringify({ error: 'No active purchase found. Please renew your account.' }), { status: 403, headers: cors })
     }
 
-    // Fetch will responses
+    // Fetch will responses — filter by product_type to handle users with multiple rows
     const { data: willResponse, error: fetchError } = await supabase
       .from('will_responses')
       .select('*')
       .eq('user_id', user.id)
+      .eq('product_type', activePurchase.product_id)
       .maybeSingle()
 
     if (fetchError || !willResponse) {
